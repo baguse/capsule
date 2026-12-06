@@ -174,14 +174,29 @@ export async function importCapsuleArchive(
     if (!file) {
       throw new ArchiveValidationError(`Missing required archive entry: ${entryName}`);
     }
-    const buf = await file.async("nodebuffer");
-    runningBytes.total += buf.byteLength;
-    if (runningBytes.total > maxBytes) {
-      throw new ArchiveValidationError(
-        `Archive exceeds maximum decompressed size of ${maxBytes} bytes`
-      );
-    }
-    return buf;
+    const chunks: Buffer[] = [];
+    await new Promise<void>((resolve, reject) => {
+      const stream = file.nodeStream();
+      stream.on("data", (chunk: Buffer | Uint8Array) => {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        runningBytes.total += buf.byteLength;
+        if (runningBytes.total > maxBytes) {
+          if ("destroy" in stream && typeof stream.destroy === "function") {
+            stream.destroy();
+          }
+          reject(
+            new ArchiveValidationError(
+              `Archive exceeds maximum decompressed size of ${maxBytes} bytes`
+            )
+          );
+          return;
+        }
+        chunks.push(buf);
+      });
+      stream.on("error", reject);
+      stream.on("end", () => resolve());
+    });
+    return Buffer.concat(chunks);
   };
 
   const runningBytes = { total: 0 };
@@ -238,7 +253,13 @@ export async function importCapsuleArchive(
   // 3. Validate metadata
   const metadataBuf = await readBoundedEntry("metadata.json", runningBytes);
   verifyChecksum("metadata.json", metadataBuf);
-  const metadataParsed = CapsuleMetadataSchema.safeParse(JSON.parse(metadataBuf.toString("utf8")));
+  let metadataJson: unknown;
+  try {
+    metadataJson = JSON.parse(metadataBuf.toString("utf8"));
+  } catch {
+    throw new ArchiveValidationError("metadata.json is not valid JSON");
+  }
+  const metadataParsed = CapsuleMetadataSchema.safeParse(metadataJson);
   if (!metadataParsed.success) {
     throw new ArchiveValidationError("Invalid metadata.json schema");
   }

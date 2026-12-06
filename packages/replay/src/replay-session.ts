@@ -235,8 +235,26 @@ export class ReplaySession {
           }
         }
 
+        if (opts.headers) {
+          for (const [k, v] of Object.entries(opts.headers)) {
+            if (v !== undefined) {
+              headers[k.toLowerCase()] = Array.isArray(v) ? v.join(", ") : String(v);
+            }
+          }
+        }
+
         const chunks: Buffer[] = [];
         const mockReq = new EventEmitter() as http.ClientRequest;
+        mockReq.setHeader = ((name: string, value: number | string | readonly string[]) => {
+          headers[name.toLowerCase()] = Array.isArray(value) ? value.join(", ") : String(value);
+          return mockReq;
+        }) as typeof mockReq.setHeader;
+        mockReq.getHeader = ((name: string) => headers[name.toLowerCase()]) as typeof mockReq.getHeader;
+        mockReq.removeHeader = ((name: string) => {
+          delete headers[name.toLowerCase()];
+        }) as typeof mockReq.removeHeader;
+        mockReq.abort = (() => mockReq.destroy()) as typeof mockReq.abort;
+        mockReq.destroy = (() => mockReq) as typeof mockReq.destroy;
         mockReq.write = ((chunk: unknown) => {
           if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
           return true;

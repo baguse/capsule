@@ -508,6 +508,7 @@ export class CapsuleDatabase {
 
   deleteSession(sessionId: string): void {
     this.db.delete(schema.sessions).where(eq(schema.sessions.id, sessionId)).run();
+    this.pruneOrphanedBlobs();
   }
 
   /**

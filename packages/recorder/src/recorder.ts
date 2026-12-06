@@ -70,6 +70,10 @@ export class Recorder {
     return this.activeSession;
   }
 
+  getMaxBodySizeBytes(): number {
+    return this.redactor.config.maxBodySizeBytes;
+  }
+
   startSession(input: {
     projectId: string;
     name: string;

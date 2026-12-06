@@ -259,17 +259,29 @@ export class CapsuleEngine {
 
       const exportMatch = pathname.match(/^\/api\/v1\/sessions\/([^/]+)\/export$/);
       if (exportMatch && req.method === "GET") {
-        const sessionId = exportMatch[1]!;
-        const tmpFile = path.join(this.dataDir, `${sessionId}.capsule`);
+        const sessionId = path.basename(exportMatch[1]!);
+        const tmpFile = path.join(this.dataDir, `${sessionId}-${Date.now()}.capsule.tmp`);
         const result = await exportCapsuleArchive(this.db, { sessionId, outputPath: tmpFile });
-        const buf = fs.readFileSync(result.outputPath);
-        fs.rmSync(result.outputPath, { force: true });
+        const stat = fs.statSync(result.outputPath);
         res.writeHead(200, {
           "Content-Type": "application/zip",
           "Content-Disposition": `attachment; filename="${sessionId}.capsule"`,
-          "Content-Length": buf.byteLength
+          "Content-Length": stat.size
         });
-        res.end(buf);
+        await new Promise<void>((resolve, reject) => {
+          const stream = fs.createReadStream(result.outputPath);
+          const cleanup = () => fs.rmSync(result.outputPath, { force: true });
+          stream.on("error", (err) => {
+            cleanup();
+            reject(err);
+          });
+          res.on("close", cleanup);
+          stream.on("end", () => {
+            cleanup();
+            resolve();
+          });
+          stream.pipe(res);
+        });
         return;
       }
 
@@ -350,10 +362,18 @@ function sendJson(res: http.ServerResponse, status: number, body: unknown): void
   res.end(json);
 }
 
+const MAX_ENGINE_JSON_BODY_BYTES = 10 * 1024 * 1024;
+
 async function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
+  let totalBytes = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.byteLength;
+    if (totalBytes > MAX_ENGINE_JSON_BODY_BYTES) {
+      throw new CapsuleError("PAYLOAD_TOO_LARGE", "Engine JSON request body exceeds 10 MB limit");
+    }
+    chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString("utf8");
   return raw.length > 0 ? JSON.parse(raw) : {};

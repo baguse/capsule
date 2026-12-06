@@ -44,14 +44,14 @@ export class FetchAdapter {
         if (reqEvent) {
           const resHeaders = headersToRecord(response.headers);
           const cloned = response.clone();
-          const resBuffer = Buffer.from(await cloned.arrayBuffer());
+          const resBuffer = await readBoundedBody(cloned, recorder.getMaxBodySizeBytes());
 
           recorder.recordHttpResponse({
             source: "node-fetch",
             parentEventId: reqEvent.id,
             status: response.status,
             headers: resHeaders,
-            body: resBuffer.byteLength > 0 ? resBuffer : undefined,
+            body: resBuffer && resBuffer.byteLength > 0 ? resBuffer : undefined,
             contentType: resHeaders["content-type"],
             durationMs,
             correlationId
@@ -151,6 +151,29 @@ function headersInitToRecord(headers: NonNullable<RequestInit["headers"]>): Reco
     }
   }
   return result;
+}
+
+async function readBoundedBody(response: Response, maxBytes: number): Promise<Buffer | undefined> {
+  if (!response.body) {
+    return undefined;
+  }
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let total = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(Buffer.from(value));
+  }
+
+  return chunks.length > 0 ? Buffer.concat(chunks) : undefined;
 }
 
 async function bodyInitToBuffer(body: NonNullable<RequestInit["body"]>): Promise<Buffer | undefined> {
