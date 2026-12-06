@@ -17,7 +17,9 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@capsule/plugin-sdk": "workspace:*"
+    "@capsule/plugin-sdk": "workspace:*",
+    "@capsule/recorder": "workspace:*",
+    "@capsule/replay": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.8.3",

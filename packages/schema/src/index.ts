@@ -39,23 +39,40 @@ export const HttpErrorEventDataSchema = z.object({
   durationMs: z.number().nonnegative()
 });
 
-export const CapsuleEventSchema = z.object({
+export const DependencyCallEventDataSchema = z.object({
+  kind: z.enum(["redis", "postgres", "bullmq", "otel", "custom"]),
+  operation: z.string().min(1),
+  target: z.string().optional(),
+  input: z.unknown().optional()
+});
+
+export const DependencyResultEventDataSchema = z.object({
+  kind: z.enum(["redis", "postgres", "bullmq", "otel", "custom"]),
+  operation: z.string().min(1),
+  output: z.unknown().optional(),
+  error: z.string().optional(),
+  durationMs: z.number().nonnegative()
+});
+
+const BaseEventFields = {
   id: z.string().min(1),
   sessionId: z.string().min(1),
   sequence: z.number().int().positive(),
   timestamp: z.string().datetime({ offset: true }),
   relativeTimeMs: z.number().nonnegative(),
-  type: z.enum(["http.request", "http.response", "http.error"]),
   source: z.string().min(1),
   parentEventId: z.string().min(1).optional(),
   correlationId: z.string().min(1).optional(),
-  redaction: RedactionMetadataSchema,
-  data: z.union([
-    HttpRequestEventDataSchema,
-    HttpResponseEventDataSchema,
-    HttpErrorEventDataSchema
-  ])
-});
+  redaction: RedactionMetadataSchema
+};
+
+export const CapsuleEventSchema = z.discriminatedUnion("type", [
+  z.object({ ...BaseEventFields, type: z.literal("http.request"), data: HttpRequestEventDataSchema }),
+  z.object({ ...BaseEventFields, type: z.literal("http.response"), data: HttpResponseEventDataSchema }),
+  z.object({ ...BaseEventFields, type: z.literal("http.error"), data: HttpErrorEventDataSchema }),
+  z.object({ ...BaseEventFields, type: z.literal("dependency.call"), data: DependencyCallEventDataSchema }),
+  z.object({ ...BaseEventFields, type: z.literal("dependency.result"), data: DependencyResultEventDataSchema })
+]);
 
 export const CapsuleManifestSchema = z.object({
   format: z.literal("capsule"),

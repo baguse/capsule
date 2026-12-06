@@ -175,6 +175,18 @@ importers:
       '@capsule/engine':
         specifier: workspace:*
         version: link:packages/engine
+      '@capsule/plugin-bullmq':
+        specifier: workspace:*
+        version: link:plugins/bullmq
+      '@capsule/plugin-postgres':
+        specifier: workspace:*
+        version: link:plugins/postgres
+      '@capsule/plugin-redis':
+        specifier: workspace:*
+        version: link:plugins/redis
+      '@capsule/recorder':
+        specifier: workspace:*
+        version: link:packages/recorder
       '@capsule/replay':
         specifier: workspace:*
         version: link:packages/replay
@@ -410,6 +422,22 @@ importers:
         specifier: ^3.1.2
         version: 3.2.7(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@7.2.0)
 
+  packages/otel:
+    dependencies:
+      '@capsule/core':
+        specifier: workspace:*
+        version: link:../core
+      '@capsule/storage':
+        specifier: workspace:*
+        version: link:../storage
+    devDependencies:
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.1.2
+        version: 3.2.7(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@7.2.0)
+
   packages/plugin-sdk:
     dependencies:
       '@capsule/core':
@@ -563,6 +591,12 @@ importers:
       '@capsule/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      '@capsule/recorder':
+        specifier: workspace:*
+        version: link:../../packages/recorder
+      '@capsule/replay':
+        specifier: workspace:*
+        version: link:../../packages/replay
     devDependencies:
       typescript:
         specifier: ^5.8.3
@@ -576,6 +610,12 @@ importers:
       '@capsule/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      '@capsule/recorder':
+        specifier: workspace:*
+        version: link:../../packages/recorder
+      '@capsule/replay':
+        specifier: workspace:*
+        version: link:../../packages/replay
     devDependencies:
       typescript:
         specifier: ^5.8.3
@@ -589,6 +629,12 @@ importers:
       '@capsule/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      '@capsule/recorder':
+        specifier: workspace:*
+        version: link:../../packages/recorder
+      '@capsule/replay':
+        specifier: workspace:*
+        version: link:../../packages/replay
     devDependencies:
       typescript:
         specifier: ^5.8.3

@@ -4,6 +4,8 @@ import {
   SessionStateError,
   type BlobReference,
   type CapsuleEvent,
+  type DependencyCallEventData,
+  type DependencyResultEventData,
   type HttpErrorEventData,
   type HttpRequestEventData,
   type HttpResponseEventData,
@@ -229,6 +231,88 @@ export class Recorder {
       parentEventId: input.parentEventId,
       correlationId: input.correlationId,
       redaction: this.redactor.buildMetadata([], []),
+      data
+    };
+
+    this.db.appendEvent(event);
+    return event;
+  }
+
+  recordDependencyCall(input: {
+    source: string;
+    kind: DependencyCallEventData["kind"];
+    operation: string;
+    target?: string;
+    input?: unknown;
+    correlationId?: string;
+  }): CapsuleEvent | undefined {
+    if (this.status !== "RECORDING" || !this.activeSession || !this.clock) {
+      return undefined;
+    }
+
+    const redactedInput =
+      input.input !== undefined ? this.redactor.redactJson(input.input) : { value: undefined, redactedJsonPaths: [] };
+
+    const data: DependencyCallEventData = {
+      kind: input.kind,
+      operation: input.operation,
+      ...(input.target !== undefined ? { target: input.target } : {}),
+      ...(redactedInput.value !== undefined ? { input: redactedInput.value } : {})
+    };
+
+    const event: CapsuleEvent = {
+      id: createId("evt"),
+      sessionId: this.activeSession.id,
+      sequence: ++this.sequence,
+      timestamp: new Date().toISOString(),
+      relativeTimeMs: Math.round(this.clock.elapsedMs() * 1000) / 1000,
+      type: "dependency.call",
+      source: input.source,
+      correlationId: input.correlationId,
+      redaction: this.redactor.buildMetadata([], redactedInput.redactedJsonPaths),
+      data
+    };
+
+    this.db.appendEvent(event);
+    return event;
+  }
+
+  recordDependencyResult(input: {
+    source: string;
+    parentEventId: string;
+    kind: DependencyResultEventData["kind"];
+    operation: string;
+    output?: unknown;
+    error?: string;
+    durationMs: number;
+    correlationId?: string;
+  }): CapsuleEvent | undefined {
+    if (this.status !== "RECORDING" || !this.activeSession || !this.clock) {
+      return undefined;
+    }
+
+    const redactedOutput =
+      input.output !== undefined ? this.redactor.redactJson(input.output) : { value: undefined, redactedJsonPaths: [] };
+
+    const data: DependencyResultEventData = {
+      kind: input.kind,
+      operation: input.operation,
+      ...(redactedOutput.value !== undefined ? { output: redactedOutput.value } : {}),
+      ...(input.error !== undefined ? { error: input.error } : {}),
+      durationMs: Math.round(input.durationMs * 1000) / 1000
+    };
+
+    const event: CapsuleEvent = {
+      id: createId("evt"),
+      sessionId: this.activeSession.id,
+      sequence: ++this.sequence,
+      timestamp: new Date().toISOString(),
+      relativeTimeMs: Math.round(this.clock.elapsedMs() * 1000) / 1000,
+      type: "dependency.result",
+      source: input.source,
+      parentEventId: input.parentEventId,
+      correlationId: input.correlationId,
+      redaction: this.redactor.buildMetadata([], redactedOutput.redactedJsonPaths),
       data
     };
 

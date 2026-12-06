@@ -8,7 +8,12 @@ export type SessionStatus =
   | "RECOVERABLE"
   | "FAILED";
 
-export type EventType = "http.request" | "http.response" | "http.error";
+export type EventType =
+  | "http.request"
+  | "http.response"
+  | "http.error"
+  | "dependency.call"
+  | "dependency.result";
 
 export type ReplayMode = "mock" | "strict" | "permissive";
 
@@ -60,6 +65,21 @@ export interface HttpErrorEventData {
   durationMs: number;
 }
 
+export interface DependencyCallEventData {
+  kind: "redis" | "postgres" | "bullmq" | "otel" | "custom";
+  operation: string;
+  target?: string;
+  input?: unknown;
+}
+
+export interface DependencyResultEventData {
+  kind: "redis" | "postgres" | "bullmq" | "otel" | "custom";
+  operation: string;
+  output?: unknown;
+  error?: string;
+  durationMs: number;
+}
+
 export interface CapsuleEvent {
   id: string;
   sessionId: string;
@@ -71,7 +91,12 @@ export interface CapsuleEvent {
   parentEventId?: string;
   correlationId?: string;
   redaction: RedactionMetadata;
-  data: HttpRequestEventData | HttpResponseEventData | HttpErrorEventData;
+  data:
+    | HttpRequestEventData
+    | HttpResponseEventData
+    | HttpErrorEventData
+    | DependencyCallEventData
+    | DependencyResultEventData;
 }
 
 export interface ProjectRecord {

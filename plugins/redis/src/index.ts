@@ -1,4 +1,6 @@
 import type { CapsulePlugin, CapsulePluginContext } from "@capsule/plugin-sdk";
+import type { Recorder } from "@capsule/recorder";
+import type { DependencyReplayer } from "@capsule/replay";
 
 export interface RedisCommandRecord {
   command: string;
@@ -19,8 +21,13 @@ export class RedisPlugin implements CapsulePlugin {
   readonly capabilities = ["database" as const];
 
   private context: CapsulePluginContext | undefined;
+  private readonly recorder: Recorder | undefined;
   private active = false;
   readonly capturedCommands: RedisCommandRecord[] = [];
+
+  constructor(recorder?: Recorder) {
+    this.recorder = recorder;
+  }
 
   async initialize(context: CapsulePluginContext): Promise<void> {
     this.context = context;
@@ -38,7 +45,7 @@ export class RedisPlugin implements CapsulePlugin {
     const origSend = client.sendCommand.bind(client);
 
     client.sendCommand = async (args: string[]): Promise<unknown> => {
-      if (!this.active) {
+      if (!this.active && this.recorder?.getStatus() !== "RECORDING") {
         return origSend(args);
       }
       const cmd = (args[0] ?? "").toUpperCase();
@@ -46,27 +53,66 @@ export class RedisPlugin implements CapsulePlugin {
         ? args.slice(1).map(() => "[REDACTED]")
         : args.slice(1);
 
+      const callEvt = this.recorder?.recordDependencyCall({
+        source: this.name,
+        kind: "redis",
+        operation: cmd,
+        target: sanitizedArgs[0],
+        input: sanitizedArgs
+      });
+
       const start = performance.now();
       try {
         const res = await origSend(args);
-        this.capturedCommands.push({
-          command: cmd,
-          args: sanitizedArgs,
-          durationMs: Number((performance.now() - start).toFixed(3))
-        });
+        const durationMs = Number((performance.now() - start).toFixed(3));
+        this.capturedCommands.push({ command: cmd, args: sanitizedArgs, durationMs });
+        if (callEvt) {
+          this.recorder?.recordDependencyResult({
+            source: this.name,
+            parentEventId: callEvt.id,
+            kind: "redis",
+            operation: cmd,
+            output: res,
+            durationMs
+          });
+        }
         return res;
       } catch (err) {
-        this.capturedCommands.push({
-          command: cmd,
-          args: sanitizedArgs,
-          durationMs: Number((performance.now() - start).toFixed(3)),
-          error: err instanceof Error ? err.message : String(err)
-        });
+        const durationMs = Number((performance.now() - start).toFixed(3));
+        const message = err instanceof Error ? err.message : String(err);
+        this.capturedCommands.push({ command: cmd, args: sanitizedArgs, durationMs, error: message });
+        if (callEvt) {
+          this.recorder?.recordDependencyResult({
+            source: this.name,
+            parentEventId: callEvt.id,
+            kind: "redis",
+            operation: cmd,
+            error: message,
+            durationMs
+          });
+        }
         this.context?.log("warn", `Redis command ${cmd} failed`, { command: cmd });
         throw err;
       }
     };
 
     return client;
+  }
+
+  createReplayClient(replayer: DependencyReplayer): RedisLikeClient {
+    return {
+      async sendCommand(args: string[]): Promise<unknown> {
+        const cmd = (args[0] ?? "").toUpperCase();
+        const sanitizedArgs = SENSITIVE_COMMANDS.has(cmd)
+          ? args.slice(1).map(() => "[REDACTED]")
+          : args.slice(1);
+        return replayer.replayCall({
+          kind: "redis",
+          operation: cmd,
+          target: sanitizedArgs[0],
+          input: sanitizedArgs
+        });
+      }
+    };
   }
 }

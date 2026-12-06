@@ -1,4 +1,6 @@
 import type { CapsulePlugin, CapsulePluginContext } from "@capsule/plugin-sdk";
+import type { Recorder } from "@capsule/recorder";
+import type { DependencyReplayer } from "@capsule/replay";
 
 export interface PostgresQueryRecord {
   sql: string;
@@ -18,8 +20,13 @@ export class PostgresPlugin implements CapsulePlugin {
   readonly capabilities = ["database" as const];
 
   private context: CapsulePluginContext | undefined;
+  private readonly recorder: Recorder | undefined;
   private active = false;
   readonly capturedQueries: PostgresQueryRecord[] = [];
+
+  constructor(recorder?: Recorder) {
+    this.recorder = recorder;
+  }
 
   async initialize(context: CapsulePluginContext): Promise<void> {
     this.context = context;
@@ -37,32 +44,74 @@ export class PostgresPlugin implements CapsulePlugin {
     const origQuery = client.query.bind(client);
 
     client.query = async (text: string, values?: unknown[]) => {
-      if (!this.active) {
+      if (!this.active && this.recorder?.getStatus() !== "RECORDING") {
         return origQuery(text, values);
       }
+
+      const paramCount = values?.length ?? 0;
+      const callEvt = this.recorder?.recordDependencyCall({
+        source: this.name,
+        kind: "postgres",
+        operation: text,
+        input: { paramCount }
+      });
 
       const start = performance.now();
       try {
         const res = await origQuery(text, values);
+        const durationMs = Number((performance.now() - start).toFixed(3));
         this.capturedQueries.push({
           sql: text,
-          paramCount: values?.length ?? 0,
+          paramCount,
           rowCount: res.rowCount ?? res.rows?.length ?? undefined,
-          durationMs: Number((performance.now() - start).toFixed(3))
+          durationMs
         });
+        if (callEvt) {
+          this.recorder?.recordDependencyResult({
+            source: this.name,
+            parentEventId: callEvt.id,
+            kind: "postgres",
+            operation: text,
+            output: { rowCount: res.rowCount ?? null, rows: res.rows ?? [] },
+            durationMs
+          });
+        }
         return res;
       } catch (err) {
-        this.capturedQueries.push({
-          sql: text,
-          paramCount: values?.length ?? 0,
-          durationMs: Number((performance.now() - start).toFixed(3)),
-          error: err instanceof Error ? err.message : String(err)
-        });
+        const durationMs = Number((performance.now() - start).toFixed(3));
+        const message = err instanceof Error ? err.message : String(err);
+        this.capturedQueries.push({ sql: text, paramCount, durationMs, error: message });
+        if (callEvt) {
+          this.recorder?.recordDependencyResult({
+            source: this.name,
+            parentEventId: callEvt.id,
+            kind: "postgres",
+            operation: text,
+            error: message,
+            durationMs
+          });
+        }
         this.context?.log("warn", "PostgreSQL query failed");
         throw err;
       }
     };
 
     return client;
+  }
+
+  createReplayClient(replayer: DependencyReplayer): PgLikeClient {
+    return {
+      async query(text: string, values?: unknown[]) {
+        const result = replayer.replayCall({
+          kind: "postgres",
+          operation: text,
+          input: { paramCount: values?.length ?? 0 }
+        });
+        return (result as { rowCount?: number | null; rows?: unknown[] }) ?? {
+          rowCount: 0,
+          rows: []
+        };
+      }
+    };
   }
 }

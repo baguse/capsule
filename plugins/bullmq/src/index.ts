@@ -1,4 +1,6 @@
 import type { CapsulePlugin, CapsulePluginContext } from "@capsule/plugin-sdk";
+import type { Recorder } from "@capsule/recorder";
+import type { DependencyReplayer } from "@capsule/replay";
 
 export interface BullMqJobRecord {
   queue: string;
@@ -19,8 +21,13 @@ export class BullMqPlugin implements CapsulePlugin {
   readonly capabilities = ["queue" as const];
 
   private context: CapsulePluginContext | undefined;
+  private readonly recorder: Recorder | undefined;
   private active = false;
   readonly capturedJobs: BullMqJobRecord[] = [];
+
+  constructor(recorder?: Recorder) {
+    this.recorder = recorder;
+  }
 
   async initialize(context: CapsulePluginContext): Promise<void> {
     this.context = context;
@@ -38,33 +45,67 @@ export class BullMqPlugin implements CapsulePlugin {
     const origAdd = queue.add.bind(queue);
 
     queue.add = async (jobName: string, data: unknown, opts?: Record<string, unknown>) => {
-      if (!this.active) {
+      if (!this.active && this.recorder?.getStatus() !== "RECORDING") {
         return origAdd(jobName, data, opts);
       }
+
+      const callEvt = this.recorder?.recordDependencyCall({
+        source: this.name,
+        kind: "bullmq",
+        operation: jobName,
+        target: queue.name,
+        input: data
+      });
 
       const start = performance.now();
       try {
         const res = await origAdd(jobName, data, opts);
-        this.capturedJobs.push({
-          queue: queue.name,
-          jobName,
-          data,
-          durationMs: Number((performance.now() - start).toFixed(3))
-        });
+        const durationMs = Number((performance.now() - start).toFixed(3));
+        this.capturedJobs.push({ queue: queue.name, jobName, data, durationMs });
+        if (callEvt) {
+          this.recorder?.recordDependencyResult({
+            source: this.name,
+            parentEventId: callEvt.id,
+            kind: "bullmq",
+            operation: jobName,
+            output: res,
+            durationMs
+          });
+        }
         return res;
       } catch (err) {
-        this.capturedJobs.push({
-          queue: queue.name,
-          jobName,
-          data,
-          durationMs: Number((performance.now() - start).toFixed(3)),
-          error: err instanceof Error ? err.message : String(err)
-        });
+        const durationMs = Number((performance.now() - start).toFixed(3));
+        const message = err instanceof Error ? err.message : String(err);
+        this.capturedJobs.push({ queue: queue.name, jobName, data, durationMs, error: message });
+        if (callEvt) {
+          this.recorder?.recordDependencyResult({
+            source: this.name,
+            parentEventId: callEvt.id,
+            kind: "bullmq",
+            operation: jobName,
+            error: message,
+            durationMs
+          });
+        }
         this.context?.log("warn", `BullMQ enqueue failed: ${queue.name}/${jobName}`);
         throw err;
       }
     };
 
     return queue;
+  }
+
+  createReplayQueue(queueName: string, replayer: DependencyReplayer): BullMqLikeQueue {
+    return {
+      name: queueName,
+      async add(jobName: string, data: unknown) {
+        return replayer.replayCall({
+          kind: "bullmq",
+          operation: jobName,
+          target: queueName,
+          input: data
+        });
+      }
+    };
   }
 }
