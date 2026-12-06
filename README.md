@@ -32,6 +32,8 @@ Capsule is a local-first, open-source developer tool that captures Node.js outbo
 ```bash
 pnpm install
 pnpm build
+# Link the `capsule` CLI globally (optional, or use `pnpm --filter @capsule/cli exec capsule`)
+pnpm --filter @capsule/cli link --global
 ```
 
 Verify the workspace:
@@ -55,29 +57,29 @@ You can record and replay any Node.js script without modifying its source code.
 
 ```bash
 # Run your Node.js app with Capsule instrumentation enabled
-node apps/cli/dist/index.js run --name checkout-bug -- node your-app.js
+capsule run --name checkout-bug -- node your-app.js
 
 # List recorded sessions
-node apps/cli/dist/index.js sessions
+capsule sessions
 
 # Inspect captured events in the latest session
-node apps/cli/dist/index.js inspect latest
+capsule inspect latest
 ```
 
 #### Export & share the `.capsule` archive
 
 ```bash
-node apps/cli/dist/index.js export latest --output checkout-bug.capsule
+capsule export latest --output checkout-bug.capsule
 ```
 
 #### Import & replay offline on another machine
 
 ```bash
 # Import into local storage (validates schema, version, and SHA-256 checksums)
-node apps/cli/dist/index.js import checkout-bug.capsule
+capsule import checkout-bug.capsule
 
 # Replay in strict mode (blocks any unexpected outbound requests)
-node apps/cli/dist/index.js replay checkout-bug.capsule -- node your-app.js
+capsule replay checkout-bug.capsule -- node your-app.js
 ```
 
 Replay options:
@@ -94,9 +96,9 @@ Try the included demo in [examples/checkout-failure/README.md](file:///Users/mac
 
 ```bash
 cd examples/checkout-failure
-node ../../apps/cli/dist/index.js run --name checkout-bug -- node checkout-app.mjs
-node ../../apps/cli/dist/index.js export latest --output checkout-bug.capsule
-node ../../apps/cli/dist/index.js replay checkout-bug.capsule -- node checkout-app.mjs --replay
+capsule run --name checkout-bug -- node checkout-app.mjs
+capsule export latest --output checkout-bug.capsule
+capsule replay checkout-bug.capsule -- node checkout-app.mjs --replay
 ```
 
 ---
@@ -184,15 +186,15 @@ The CLI and Desktop app communicate with the same loopback-only local engine (`1
 #### Start the local engine daemon
 
 ```bash
-node apps/cli/dist/index.js daemon start
+capsule daemon start
 ```
 
 Control recording against the running daemon from another terminal:
 
 ```bash
-node apps/cli/dist/index.js record start --name checkout-bug
+capsule record start --name checkout-bug
 # ...reproduce the issue...
-node apps/cli/dist/index.js record stop
+capsule record stop
 ```
 
 #### Run or build the Tauri Desktop App
@@ -236,10 +238,10 @@ Available MCP tools:
 
 ```bash
 # Check environment, SQLite storage, and session counts
-node apps/cli/dist/index.js doctor
+capsule doctor
 
 # Recover incomplete sessions after a crash and prune orphaned blob files
-node apps/cli/dist/index.js cleanup
+capsule cleanup
 ```
 
 ---
