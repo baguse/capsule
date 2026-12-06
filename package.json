@@ -1,0 +1,37 @@
+{
+  "name": "capsule-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Capsule — Capture once. Replay anywhere.",
+  "license": "MIT",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "test": "turbo run build && vitest run",
+    "typecheck": "turbo run typecheck",
+    "lint": "eslint packages apps plugins tests",
+    "clean": "turbo run clean"
+  },
+  "devDependencies": {
+    "@capsule/archive": "workspace:*",
+    "@capsule/core": "workspace:*",
+    "@capsule/engine": "workspace:*",
+    "@capsule/replay": "workspace:*",
+    "@capsule/sdk": "workspace:*",
+    "@capsule/storage": "workspace:*",
+    "@eslint/js": "^9.25.0",
+    "@types/node": "^24.0.0",
+    "axios": "^1.8.4",
+    "eslint": "^9.25.0",
+    "jszip": "^3.10.1",
+    "playwright": "^1.51.0",
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.0",
+    "vitest": "^3.1.2",
+    "ws": "^8.18.1"
+  }
+}

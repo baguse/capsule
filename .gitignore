@@ -1,0 +1,11 @@
+node_modules/
+dist/
+target/
+.turbo/
+*.capsule
+*.db
+*.db-wal
+*.db-shm
+.capsule/
+coverage/
+.DS_Store

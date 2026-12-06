@@ -1,0 +1,30 @@
+{
+  "name": "@capsule/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "capsule": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@capsule/archive": "workspace:*",
+    "@capsule/core": "workspace:*",
+    "@capsule/engine": "workspace:*",
+    "@capsule/protocol": "workspace:*",
+    "@capsule/replay": "workspace:*",
+    "@capsule/sdk": "workspace:*",
+    "@capsule/storage": "workspace:*",
+    "commander": "^13.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}
