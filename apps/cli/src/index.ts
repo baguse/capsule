@@ -488,9 +488,15 @@ export function createProgram(): Command {
   return program;
 }
 
-const isMain =
-  process.argv[1] &&
-  (process.argv[1].endsWith("index.js") || process.argv[1].endsWith("index.ts"));
+const entryPath = (() => {
+  if (!process.argv[1]) return "";
+  try {
+    return fs.realpathSync(process.argv[1]);
+  } catch {
+    return process.argv[1];
+  }
+})();
+const isMain = entryPath.endsWith("index.js") || entryPath.endsWith("index.ts");
 
 if (isMain) {
   createProgram()

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import type { ReplayMode } from "@capsule/core";
@@ -198,9 +199,15 @@ export class CapsuleMcpServer {
   }
 }
 
-const isMain =
-  process.argv[1] &&
-  (process.argv[1].endsWith("index.js") || process.argv[1].endsWith("index.ts"));
+const entryPath = (() => {
+  if (!process.argv[1]) return "";
+  try {
+    return fs.realpathSync(process.argv[1]);
+  } catch {
+    return process.argv[1];
+  }
+})();
+const isMain = entryPath.endsWith("index.js") || entryPath.endsWith("index.ts");
 
 if (isMain) {
   const dataDir = path.resolve(process.env.CAPSULE_DATA_DIR ?? path.join(process.cwd(), ".capsule"));
