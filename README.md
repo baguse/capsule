@@ -32,8 +32,9 @@ Capsule is a local-first, open-source developer tool that captures Node.js outbo
 ```bash
 pnpm install
 pnpm build
-# Link the `capsule` CLI globally (optional, or use `pnpm --filter @capsule/cli exec capsule`)
-pnpm --filter @capsule/cli link --global
+# Link the `capsule` CLI globally (optional, or use `pnpm --dir apps/cli exec capsule`)
+chmod +x apps/cli/dist/index.js
+ln -sf "$(pwd)/apps/cli/dist/index.js" ~/.local/bin/capsule
 ```
 
 Verify the workspace:
